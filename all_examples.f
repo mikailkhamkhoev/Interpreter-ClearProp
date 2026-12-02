@@ -50,7 +50,18 @@
 
 (print (gcd 48 18))
 
-// 08_sum_list.f
+// 08_loop.f
+(func square (n)
+  (return (times n n)))
+(setq n 0)
+(print
+  (while (less n 10)
+    (cond (greatereq (square n) 20)
+      (break)
+      (setq n (plus n 1)))))
+(print n)
+
+// 09_sum_list.f
 (func sumList (xs n)
   (cond (equal n 0)
     0
@@ -60,7 +71,7 @@
 
 (print (sumList '(4 1 9 2) 4))
 
-// 09_reverse_list.f
+// 10_reverse_list.f
 (func reverseList (xs n acc)
   (cond (equal n 0)
     acc
@@ -70,22 +81,6 @@
 
 (print
   (reverseList '(1 2 3 4) 4 ()))
-
-// 10_insertion_sort.f
-(func insert (x xs n)
-  (cond (equal n 0)
-    (cons x xs)
-    (cond (lesseq x (head xs))
-      (cons x xs)
-      (cons (head xs)
-            (insert x (tail xs) (minus n 1))))))
-(func sortList (xs n)
-  (cond (equal n 0)
-    xs
-    (insert (head xs)
-            (sortList (tail xs) (minus n 1))
-            (minus n 1))))
-(print (sortList '(4 1 3 2) 4))
 
 // 11_bubble_sort.f
 (func bubble (xs n)
@@ -129,16 +124,21 @@
 (setq addTen (makeAdder 5))
 (print (addTen 3))
 
-// 14_loop.f
-(func square (n)
-  (return (times n n)))
-(setq n 0)
-(print
-  (while (less n 10)
-    (cond (greatereq (square n) 20)
-      (break)
-      (setq n (plus n 1)))))
-(print n)
+// 14_insertion_sort.f
+(func insert (x xs n)
+  (cond (equal n 0)
+    (cons x xs)
+    (cond (lesseq x (head xs))
+      (cons x xs)
+      (cons (head xs)
+            (insert x (tail xs) (minus n 1))))))
+(func sortList (xs n)
+  (cond (equal n 0)
+    xs
+    (insert (head xs)
+            (sortList (tail xs) (minus n 1))
+            (minus n 1))))
+(print (sortList '(4 1 3 2) 4))
 
 // 15_eval.f
 (setq x 19)

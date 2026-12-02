@@ -1,13 +1,15 @@
 # Clear Prop! F pipeline
 
-Java implementation of the course language F. Main only creates and runs the
-stages. Each stage reads the previous stage's file and writes its own file.
+Java interpreter for the course language F. `Main` runs the lexer, parser,
+analyzer and interpreter in order. Each stage writes a file that can be inspected
+or used as input for a separate run.
 
 | Component | Reads | Writes |
 | --- | --- | --- |
 | Lexer | input.f or the selected F file | lexerOutput.txt |
 | Parser | lexerOutput.txt | parserOutput.txt |
 | Analyzer | parserOutput.txt | analyzerOutput.txt |
+| Interpreter | analyzerOutput.txt | interpreterOutput.txt and standard output (via `print`) |
 
 ## Run
 
@@ -24,20 +26,26 @@ java Main.java examples/05_factorial.f
 java Main.java all_examples.f
 ```
 
-The selected source file is not copied over input.f. Output files are replaced
-on each run. The pipeline stops on the first error and does not leave an old
-analyzer result behind.
+Passing a source path leaves `input.f` intact. At startup, `Main` clears all four
+output files. It stops at the first error and writes the diagnostic to standard
+error. If execution fails after a `print`, the current run’s earlier output
+remains in `interpreterOutput.txt`.
 
-Each stage can also run separately:
+To run the stages separately, execute these commands in order:
 
 ```sh
 java Lexer.java input.f
 java Parser.java
 java Analyzer.java
+java Interpreter.java
 ```
 
-Lexer, Parser and Analyzer optionally accept an input path and an output path.
-The defaults are the files listed in the table. No stage calls the next stage.
+Each stage accepts an optional input path followed by an optional output path.
+The table lists the defaults. To replay a saved tree and choose the output file:
+
+```sh
+java Interpreter.java analyzerOutput.txt result.txt
+```
 
 ## Tree and analyzer
 
@@ -93,6 +101,19 @@ user-defined function as the original built-in. Quotes and lists starting
 with a literal are preserved. Calls with side effects are not moved,
 duplicated or removed unless they are in a branch or sequence that cannot run.
 
+## Interpreter
+
+`Interpreter.java` reads the analyzed AST with `Node.read` and evaluates its
+top-level expressions in order. Each run starts with a fresh global scope.
+For an ordinary call, it resolves the function, evaluates arguments from left
+to right, checks the argument count and calls the function. A lambda retains a
+reference to its defining scope. Each call binds its parameters in a new scope.
+
+`quote` keeps its operand as data. `cond` evaluates only the selected branch,
+and `while` checks its condition before each iteration. Only `print` produces
+program output: it writes the same line to the console and the output file,
+then returns `null`.
+
 ## Example
 
 Input demonstrating all four optimizations:
@@ -123,6 +144,16 @@ PROGRAM
       INTEGER 7
 ```
 
+The interpreter prints two lines to the console and to `interpreterOutput.txt`:
+
+```text
+5
+20
+```
+
+The loop body never runs. The final `prog` returns 7 before reaching its
+`print`, and the program does not print that return value.
+
 Example errors, tested separately:
 
 ```text
@@ -143,4 +174,12 @@ Semantic error: cond condition must be boolean
 ```text
 (plus true 1)
 Semantic error: plus expects numeric arguments
+```
+
+The analyzer accepts the empty list as a list argument. During execution,
+`head` reports a runtime error because there is no first element:
+
+```text
+(head ())
+Runtime error: head of an empty list
 ```

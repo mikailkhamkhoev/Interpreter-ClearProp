@@ -70,7 +70,6 @@ public class Interpreter {
             try {
                 sequence(program.children, globals);
             } catch (Returned | Break end) {
-                // At the top level both forms finish the program.
             } finally {
                 if (out.checkError())
                     throw new IOException("Cannot write " + output);
@@ -95,14 +94,6 @@ public class Interpreter {
         };
     }
 
-    /**
-     * Разбирает содержимое цитаты как данные, рекурсивно проходя вложенные списки.
-     * Например, в {@code '(plus x 1)} сохраняются имя операции, символ {@code x}
-     * и число 1. Поиска переменной и сложения в этот момент не происходит.
-     * Полученный
-     * список можно напечатать, передать в {@code head} или позднее выполнить через
-     * {@code eval}.
-     */
     private static Object quoted(Object expression) {
         Object value = unpack(expression);
         if (value instanceof List<?> list)
@@ -110,18 +101,6 @@ public class Interpreter {
         return value;
     }
 
-    /**
-     * Вычисляет одно выражение F в заданной области. Имя ищется в таблице
-     * переменных.
-     * Литерал и пустой список уже являются значениями. У непустого списка первый
-     * элемент определяет дальнейшее действие. Список с числом, логическим значением
-     * или {@code null} в начале представляет данные. Ключевое слово задаёт особую
-     * форму.
-     * При обычном вызове сначала вычисляется сама функция, затем слева направо
-     * её аргументы. Например, в {@code (print (square n))} значение {@code n}
-     * попадает в {@code square}, и только результат этого вызова получает
-     * {@code print}.
-     */
     private static Object eval(Object expression, Scope scope) {
         Object value = unpack(expression);
         if (value instanceof Node symbol && symbol.kind == Node.Kind.IDENTIFIER) {
@@ -131,7 +110,7 @@ public class Interpreter {
             return value;
 
         Object head = unpack(list.getFirst());
-        if (head == null || head instanceof Number || head instanceof Boolean) // (1 2 3)
+        if (head == null || head instanceof Number || head instanceof Boolean)
             return quoted(list);
         List<?> args = list.subList(1, list.size());
         if (head instanceof Node symbol && symbol.kind != Node.Kind.IDENTIFIER) {
@@ -148,20 +127,6 @@ public class Interpreter {
         return function.body.call(values, scope);
     }
 
-    /**
-     * Выполняет формы F, у которых есть свои правила вычисления аргументов.
-     * {@code quote} сохраняет выражение как данные, {@code setq} записывает
-     * значение под
-     * заданным именем, а {@code func} и {@code lambda} запоминают тело для будущего
-     * вызова.
-     * {@code prog} создаёт локальные переменные и выполняет действия по порядку.
-     * {@code cond} вычисляет только выбранную ветку. {@code while} перед каждым
-     * проходом
-     * проверяет условие и возвращает {@code null}, в том числе при выходе через
-     * {@code break}.
-     * Форма {@code return} передаёт вычисленный результат ближайшему блоку или
-     * функции.
-     */
     private static Object special(Node.Kind kind, List<?> args, Scope scope) {
         return switch (kind) {
             case QUOTE -> {
@@ -211,7 +176,6 @@ public class Interpreter {
                     while (bool(eval(args.get(0), scope)))
                         eval(args.get(1), scope);
                 } catch (Break end) {
-                    // Resume after the nearest while.
                 }
                 yield null;
             }
@@ -227,13 +191,6 @@ public class Interpreter {
         };
     }
 
-    /**
-     * Создаёт замыкание, сохраняя параметры, тело функции и ссылку на область,
-     * в которой функция объявлена. При каждом вызове появляется отдельная локальная
-     * таблица, куда по порядку записываются аргументы. Внешние имена ищутся через
-     * сохранённую ссылку даже после завершения внешней функции. Значением
-     * вызова становится результат тела или значение досрочного {@code return}.
-     */
     private static Procedure closure(String name, Object parameters, Object body, Scope definingScope) {
         List<String> names = names(parameters);
         return new Procedure(name, names.size(), (args, caller) -> {
@@ -248,25 +205,12 @@ public class Interpreter {
         });
     }
 
-    /**
-     * Извлекает имя из узла, стоящего на месте объявления или присваивания.
-     * Например, в {@code (setq x 3)} требуется именно имя {@code x}, даже если
-     * переменная пока отсутствует. Число, список и ключевое слово в такой позиции
-     * приводят к ошибке. Поиск текущего значения здесь не выполняется.
-     */
     private static String identifier(Object value) {
         if (value instanceof Node node && node.kind == Node.Kind.IDENTIFIER)
             return (String) node.value;
         throw error("expected an identifier");
     }
 
-    /**
-     * Разбирает список параметров функции или локальных переменных блока.
-     * Каждый его элемент должен быть идентификатором, а каждое имя может
-     * встретиться
-     * только один раз. Порядок важен, потому что при вызове функции первый аргумент
-     * должен попасть в первый параметр. Пустой список тоже допустим.
-     */
     private static List<String> names(Object expression) {
         List<String> names = new ArrayList<>();
         for (Object item : list(unpack(expression))) {
@@ -278,14 +222,6 @@ public class Interpreter {
         return names;
     }
 
-    /**
-     * Создаёт глобальную область для одного запуска. В ней регистрируются функции
-     * для работы с числами, списками и типами, логические операции, eval и print.
-     * Например, {@code head} берёт первый элемент непустого списка, а {@code cons}
-     * создаёт список с новым первым элементом. Функция {@code eval} ищет имена
-     * из переданного списка в области вызова. Функция {@code print} записывает одну
-     * строку и в файл, и в консоль, затем возвращает {@code null}.
-     */
     private static Scope globals(PrintStream out) {
         Scope scope = new Scope(null);
         for (String op : List.of("plus", "minus", "times", "divide")) {
@@ -328,36 +264,18 @@ public class Interpreter {
         return scope;
     }
 
-    /**
-     * Проверяет значение в позиции, где F ожидает {@code true} или {@code false}.
-     * Проверка используется в условиях {@code cond} и {@code while}, а также
-     * в логических операциях. Если вместо логического значения передали, например,
-     * число 1, выполнение останавливается с сообщением, в котором видно это число.
-     */
     private static boolean bool(Object value) {
         if (value instanceof Boolean b)
             return b;
         throw error("expected a boolean, got " + display(value));
     }
 
-    /**
-     * Проверяет, что вычисленное значение представляет список F, и возвращает его
-     * элементы. Пустой список проходит проверку, поэтому может служить основанием
-     * для {@code (cons 1 ())}. Значение {@code null} имеет другой тип и при попытке
-     * передать его вместо списка вызывает ошибку.
-     */
     private static List<?> list(Object value) {
         if (value instanceof List<?> items)
             return items;
         throw error("expected a list, got " + display(value));
     }
 
-    /**
-     * Проверяет, что аргумент {@code head} или {@code tail} действительно является
-     * списком и в нём есть хотя бы один элемент. Для одноэлементного
-     * списка обе операции разрешены. Для пустого списка в сообщении об ошибке
-     * указывается имя операции, чтобы было видно, какой вызов оборвал программу.
-     */
     private static List<?> nonemptyList(Object value, String operation) {
         List<?> items = list(value);
         if (items.isEmpty())
@@ -365,12 +283,6 @@ public class Interpreter {
         return items;
     }
 
-    /**
-     * Подготавливает число к десятичной арифметике или сравнению. Вещественное
-     * значение уже хранится в {@code BigDecimal}, а целое преобразуется в этот тип
-     * без потери цифр. Благодаря этому можно, например, сравнить 2 и 2.0.
-     * Для остальных значений метод сообщает об ошибке типа.
-     */
     private static BigDecimal decimal(Object value) {
         if (value instanceof BigDecimal real)
             return real;
@@ -379,16 +291,6 @@ public class Interpreter {
         throw error("expected a number, got " + display(value));
     }
 
-    /**
-     * Выполняет сложение, вычитание, умножение или деление двух чисел.
-     * Для двух целых использует {@code BigInteger}. Результат остаётся целым,
-     * а при делении дробная часть отбрасывается в сторону нуля. Например, 5 / 2
-     * даёт 2.
-     * Если хотя бы одно число вещественное, оба операнда участвуют в десятичном
-     * вычислении и 5 / 2.0 даёт 2.5. Для вещественного деления используется
-     * точность
-     * DECIMAL128. Деление на ноль завершает выполнение с ошибкой в обоих случаях.
-     */
     private static Object arithmetic(String op, Object left, Object right) {
         if (left instanceof BigInteger a && right instanceof BigInteger b) {
             return switch (op) {
@@ -418,14 +320,6 @@ public class Interpreter {
         };
     }
 
-    /**
-     * Сначала определяет взаимный порядок значений, затем проверяет отношение,
-     * заданное именем операции. Для чисел сравнивается величина, поэтому целое 2
-     * равно вещественному 2.0. Для пары логических значений {@code false}
-     * предшествует
-     * {@code true}. Результат любой из шести операций сравнения — логическое
-     * значение.
-     */
     private static boolean compare(String op, Object left, Object right) {
         int order;
         if (left instanceof Boolean a && right instanceof Boolean b)
@@ -443,14 +337,6 @@ public class Interpreter {
         };
     }
 
-    /**
-     * Готовит значение F к выводу на экран, в файл или в сообщение об ошибке.
-     * Списки печатаются в скобках, а вложенные элементы форматируются тем же
-     * методом.
-     * Для символов используется их имя. У вещественного числа убираются конечные
-     * нули дробной части, но сохраняется признак вещественного типа, например 2.0.
-     * При печати функции достаточно её имени, поэтому тело не вычисляется.
-     */
     private static String display(Object value) {
         if (value instanceof List<?> items) {
             StringJoiner text = new StringJoiner(" ", "(", ")");
@@ -472,35 +358,15 @@ public class Interpreter {
         return String.valueOf(value);
     }
 
-    /**
-     * Создаёт исключение с общим префиксом для ошибок выполнения F. Конкретную
-     * причину указывает вызывающий метод, например неизвестное имя или деление на
-     * ноль.
-     * Вызывающий код передаёт это исключение через {@code throw}. Затем точка входа
-     * перехватывает его и печатает сообщение пользователю.
-     */
     private static IllegalArgumentException error(String message) {
         return new IllegalArgumentException("Runtime error: " + message);
     }
 
-    /**
-     * Сверяет число переданных аргументов с числом параметров. Например, у
-     * {@code square} один параметр, поэтому вызов {@code (square 2 3)} завершится
-     * ошибкой до входа в тело функции. Сообщение содержит имя операции и оба числа,
-     * чтобы в исходной программе можно было найти лишний или пропущенный аргумент.
-     */
     private static void arity(String name, int expected, int actual) {
         if (expected != actual)
             throw error(name + " expects " + expected + " argument(s), got " + actual);
     }
 
-    /**
-     * Позволяет запустить интерпретатор отдельно от остального конвейера.
-     * Без аргументов читает analyzerOutput.txt и записывает interpreterOutput.txt.
-     * Первым аргументом можно задать другой входной файл, вторым — файл вывода.
-     * При ошибке чтения, записи или выполнения сообщение попадает в стандартный
-     * поток ошибок, и процесс завершается с кодом 1.
-     */
     public static void main(String[] args) {
         if (args.length > 2) {
             System.err.println("Usage: java Interpreter.java [analyzerOutput.txt] [interpreterOutput.txt]");
